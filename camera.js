@@ -63,19 +63,37 @@ export function newCollage() {
 }
 
 export function captureFrame(video, collage, thumbnail, index) {
-  const side = Math.min(video.videoWidth, video.videoHeight);
-  if (!side || !hasCamera(video) || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+  if (!video.videoWidth || !video.videoHeight || !hasCamera(video) || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
     throw new Error('camera_interrupted');
   }
+  const scale = Math.min(1, SIZE / Math.max(video.videoWidth, video.videoHeight));
+  const frame = document.createElement('canvas');
+  frame.width = Math.round(video.videoWidth * scale);
+  frame.height = Math.round(video.videoHeight * scale);
+  const frameContext = frame.getContext('2d', { alpha: false });
+  frameContext.translate(frame.width, 0);
+  frameContext.scale(-1, 1);
+  frameContext.drawImage(video, 0, 0, frame.width, frame.height);
+
+  const side = Math.min(frame.width, frame.height);
   const x = MARGIN + (index % 2) * (TILE + GAP);
   const y = MARGIN + Math.floor(index / 2) * (TILE + GAP);
   const context = collage.getContext('2d', { alpha: false });
-  context.save();
-  context.translate(x + TILE, y);
-  context.scale(-1, 1);
-  context.drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2, side, side, 0, 0, TILE, TILE);
-  context.restore();
+  context.drawImage(frame, (frame.width - side) / 2, (frame.height - side) / 2, side, side, x, y, TILE, TILE);
   thumbnail.getContext('2d').drawImage(collage, x, y, TILE, TILE, 0, 0, thumbnail.width, thumbnail.height);
+  return new Promise((resolve) => frame.toBlob(resolve, 'image/jpeg', 0.92));
+}
+
+export async function readFrame(blob) {
+  const photo = new Image();
+  const url = URL.createObjectURL(blob);
+  try {
+    photo.src = url;
+    await photo.decode();
+    return photo;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 export async function encodeCollage(canvas) {

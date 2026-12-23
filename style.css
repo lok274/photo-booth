@@ -20,7 +20,7 @@
 [hidden] { display: none !important; }
 body { margin: 0; }
 h1, h2, h3, p { margin: 0; }
-button, input { font: inherit; }
+button, input, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: #f6847150; }
 a { color: inherit; }
 button:not(:disabled), a[href] { cursor: pointer; }
@@ -60,6 +60,19 @@ button:not(:disabled), a[href] { cursor: pointer; }
 }
 .brand-mark i { height: 8px; border-radius: 2px; background: var(--ink); }
 .brand-mark i:last-child { background: #803e39; }
+.masthead-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 12px; }
+.settings-button {
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.settings-button:disabled { opacity: .6; }
 .station-status {
   display: flex;
   align-items: center;
@@ -276,7 +289,7 @@ button:not(:disabled), a[href] { cursor: pointer; }
   object-fit: cover;
 }
 .camera-window video { transform: translate(-50%, -50%) scaleX(-1); }
-.stage-photo { height: 93%; transform: translate(-50%, -50%); object-fit: contain; }
+.stage-photo { height: 95%; aspect-ratio: auto; transform: translate(-50%, -50%); object-fit: contain; }
 .countdown {
   position: absolute;
   inset: 0;
@@ -305,6 +318,11 @@ button:not(:disabled), a[href] { cursor: pointer; }
 }
 .console h2 { font-size: clamp(1.62rem, 2.9vw, 2.52rem); line-height: 1.2; letter-spacing: -.075em; }
 .console-help { min-height: 2.8em; margin-top: 8px; color: var(--muted); line-height: 1.55; }
+.layout-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.layout-choices .button { min-height: 44px; padding: 8px; font-size: .9rem; }
+.layout-choices button[aria-pressed="true"],
+.layout-choices button[aria-pressed="true"]:hover { border-color: #ac6969; background: #fce3db; }
+.preview-progress { margin-top: -8px; color: var(--muted); font-size: .85rem; }
 .frames-section { padding: 15px 0 0; border-top: 1px solid var(--line); }
 .frames-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .frames-heading h3 { font-size: .92rem; }
@@ -343,6 +361,10 @@ button:not(:disabled), a[href] { cursor: pointer; }
   font-size: .65rem;
 }
 .frames canvas { display: block; width: 100%; height: 100%; }
+.frames button { position: absolute; inset: 0; padding: 0; border: 0; background: transparent; }
+.frames button:focus-visible { outline-offset: -4px; }
+.frames li[data-selected="true"] { outline: 2px solid #9c3952; outline-offset: 2px; }
+.frames li[data-selected="true"] span { background: #9c3952; }
 .controls {
   display: grid;
   gap: 9px;
@@ -389,7 +411,8 @@ button:not(:disabled), a[href] { cursor: pointer; }
 .qr-area a { padding: 5px; color: #694364; font-size: .79rem; text-underline-offset: 3px; }
 
 dialog {
-  width: min(430px, calc(100% - 32px));
+  width: min(490px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
   padding: 26px;
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -401,8 +424,11 @@ dialog::backdrop { background: #251a29aa; }
 dialog form { display: grid; gap: 12px; }
 dialog h2 { letter-spacing: -.04em; }
 dialog p:not(.message) { color: var(--muted); }
-dialog label { margin-top: 5px; font-weight: 700; }
-dialog input { width: 100%; min-height: 46px; border: 1px solid #b6a4b2; border-radius: 7px; padding: 8px 12px; font-size: 1rem; }
+dialog fieldset { display: grid; gap: 7px; min-width: 0; margin: 3px 0 0; padding: 8px 12px 12px; border: 1px solid var(--line); border-radius: 10px; }
+dialog legend, dialog label { margin-top: 3px; font-weight: 700; }
+dialog legend { padding: 0 4px; }
+dialog input, dialog textarea { width: 100%; min-height: 44px; border: 1px solid #b6a4b2; border-radius: 7px; padding: 8px 12px; font-size: 1rem; }
+dialog textarea { resize: vertical; }
 .dialog-actions { display: flex; justify-content: end; gap: 8px; margin-top: 4px; }
 .dialog-actions .button { min-width: 90px; }
 
@@ -415,7 +441,7 @@ dialog input { width: 100%; min-height: 46px; border: 1px solid #b6a4b2; border-
 }
 .pickup-intro h1 { font-size: clamp(2.25rem, 8.5vw, 3.75rem); }
 .pickup-photo { padding: 9px; border: 1px solid #d6c9cc; border-radius: 16px; background: #fffaf5; }
-.pickup-photo img { width: 100%; height: auto; aspect-ratio: 1; display: block; border-radius: 8px; }
+.pickup-photo img { width: 100%; height: auto; display: block; border-radius: 8px; }
 .pickup-expiry { color: var(--muted); font-size: .85rem; text-align: center; }
 
 @media (max-width: 900px) {

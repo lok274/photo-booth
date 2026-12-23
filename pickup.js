@@ -1,6 +1,6 @@
-import { apiUrl } from './api.js?v=ab6bc01bcc0f';
-import { apiOrigin } from './hosting.js?v=ab6bc01bcc0f';
-import { decryptPhoto, validPhotoKey } from './photo-transfer.js?v=ab6bc01bcc0f';
+import { apiUrl } from './api.js?v=573b377c5aea';
+import { apiOrigin } from './hosting.js?v=573b377c5aea';
+import { decryptPhoto, validPhotoKey } from './photo-transfer.js?v=573b377c5aea';
 
 const $ = (id) => document.getElementById(id);
 const address = new URL(window.location.href);
@@ -29,7 +29,7 @@ function hidePhoto() {
 function expired() {
   hidePhoto();
   retry.hidden = true;
-  message.textContent = '取相連結已過期，這張拼圖已停止下載。';
+  message.textContent = '取相連結已過期，這張成品已停止下載。';
 }
 
 async function loadPickup() {
@@ -73,7 +73,7 @@ async function loadPickup() {
     download.hidden = false;
     expiry.textContent = '下載至 ' + displayUntil;
     expiry.hidden = false;
-    message.textContent = '可以把這張四格拼圖存到手機。';
+    message.textContent = '可以把這張拍貼成品存到手機。';
     expiryTimer = setTimeout(expired, Math.max(0, data.expiresAt - data.serverNow));
   } catch {
     hidePhoto();

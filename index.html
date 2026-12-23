@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f2e9">
   <title>活動拍貼站 | Photo Booth</title>
-  <link rel="stylesheet" href="./style.css?v=ab6bc01bcc0f">
-  <script type="module" src="./station.js?v=ab6bc01bcc0f"></script>
+  <link rel="stylesheet" href="./style.css?v=573b377c5aea">
+  <script type="module" src="./station.js?v=573b377c5aea"></script>
 </head>
 <body>
   <header class="masthead">
@@ -18,7 +18,10 @@
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span>Photo Booth</span>
       </div>
-      <p class="station-status" id="station-status" role="status">正在連接拍照站</p>
+      <div class="masthead-actions">
+        <button class="settings-button" id="event-settings" type="button" hidden>活動設定</button>
+        <p class="station-status" id="station-status" role="status">正在連接拍照站</p>
+      </div>
     </div>
   </header>
 
@@ -26,7 +29,7 @@
     <div class="intro">
       <div>
         <h1>活動拍貼站<span class="title-period" aria-hidden="true">.</span></h1>
-        <p>四張即影，合成一張拼圖。拍完掃碼帶走。</p>
+        <p>拍四張相，選四格拼圖或報紙頭版，再掃碼帶走。</p>
       </div>
       <p class="expiry-note"><span class="clock-icon" aria-hidden="true"></span> 取相連結有效 24 小時</p>
     </div>
@@ -48,7 +51,7 @@
           <div class="camera-window" id="camera-window" hidden>
             <video id="camera" width="720" height="720" muted autoplay playsinline aria-label="前置鏡頭即時畫面"></video>
           </div>
-          <img class="stage-photo" id="collage" width="1440" height="1440" alt="這一組拍成的四格相片拼圖" hidden>
+          <img class="stage-photo" id="collage" alt="這一組的四格拼圖" hidden>
           <div class="countdown" id="countdown" aria-live="polite" aria-atomic="true" hidden>
             <span id="countdown-shot"></span>
             <strong id="countdown-number"></strong>
@@ -62,16 +65,21 @@
           <h2 id="station-title" tabindex="-1">準備拍照</h2>
           <p class="console-help" id="station-help">請主辦方先啟用拍照站。</p>
         </div>
+        <div class="layout-choices" id="layout-choices" role="group" aria-label="成品版面" hidden>
+          <button class="button secondary" id="grid-choice" type="button" aria-pressed="true">四格拼圖</button>
+          <button class="button secondary" id="newspaper-choice" type="button" aria-pressed="false">報紙頭版</button>
+        </div>
+        <p class="preview-progress" id="preview-progress" role="status" hidden>正在更新成品預覽…</p>
         <div class="frames-section" id="frames-section">
           <div class="frames-heading">
-            <h3>拍攝進度</h3>
+            <h3 id="frames-heading">拍攝進度</h3>
             <span id="frame-count" role="status">0 / 4</span>
           </div>
           <ol class="frames" id="frames">
-            <li><canvas width="160" height="160" hidden></canvas><span>01</span></li>
-            <li><canvas width="160" height="160" hidden></canvas><span>02</span></li>
-            <li><canvas width="160" height="160" hidden></canvas><span>03</span></li>
-            <li><canvas width="160" height="160" hidden></canvas><span>04</span></li>
+            <li><canvas width="160" height="160" hidden></canvas><span>01</span><button type="button" aria-label="用第 1 張做主相" aria-pressed="false" hidden></button></li>
+            <li><canvas width="160" height="160" hidden></canvas><span>02</span><button type="button" aria-label="用第 2 張做主相" aria-pressed="false" hidden></button></li>
+            <li><canvas width="160" height="160" hidden></canvas><span>03</span><button type="button" aria-label="用第 3 張做主相" aria-pressed="false" hidden></button></li>
+            <li><canvas width="160" height="160" hidden></canvas><span>04</span><button type="button" aria-label="用第 4 張做主相" aria-pressed="false" hidden></button></li>
           </ol>
         </div>
         <div class="qr-area" id="qr-area" hidden>
@@ -95,6 +103,15 @@
       <p>請主辦方輸入開站密碼。</p>
       <label for="code">開站密碼</label>
       <input type="password" id="code" name="code" autocomplete="current-password" maxlength="128" required autofocus>
+      <fieldset id="edition-fields">
+        <legend>報紙頭版</legend>
+        <label for="event-name">報紙名稱</label>
+        <input type="text" id="event-name" maxlength="32" required>
+        <label for="event-headline">頭版大標題</label>
+        <input type="text" id="event-headline" maxlength="64" required>
+        <label for="event-description">活動短文</label>
+        <textarea id="event-description" rows="2" maxlength="180" required></textarea>
+      </fieldset>
       <p class="message" id="activate-message" role="status" hidden></p>
       <div class="dialog-actions">
         <button class="button secondary" type="button" id="cancel-activate">取消</button>

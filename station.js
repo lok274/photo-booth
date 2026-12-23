@@ -1,13 +1,16 @@
-import { captureFrame, encodeCollage, hasCamera, newCollage, openCamera, stopCamera } from './camera.js?v=ab6bc01bcc0f';
-import { loadDraft, removeDraft, saveDraft } from './draft.js?v=ab6bc01bcc0f';
-import { saveStationSession, stationFetch } from './api.js?v=ab6bc01bcc0f';
-import { apiOrigin, cameraCheck } from './hosting.js?v=ab6bc01bcc0f';
-import { encryptPhoto, newPhotoKey } from './photo-transfer.js?v=ab6bc01bcc0f';
+import { captureFrame, encodeCollage, hasCamera, newCollage, openCamera, readFrame, stopCamera } from './camera.js?v=573b377c5aea';
+import { loadDraft, loadEventSettings, removeDraft, saveDraft, saveEventSettings } from './draft.js?v=573b377c5aea';
+import { saveStationSession, stationFetch } from './api.js?v=573b377c5aea';
+import { apiOrigin, cameraCheck } from './hosting.js?v=573b377c5aea';
+import { captureDate, defaultEvent, makeNewspaper, validateEvent } from './newspaper.js?v=573b377c5aea';
+import { encryptPhoto, newPhotoKey } from './photo-transfer.js?v=573b377c5aea';
 
 const $ = (id) => document.getElementById(id);
 const video = $('camera');
 const frameSlots = Array.from($('frames').children);
 const thumbnails = frameSlots.map((slot) => slot.querySelector('canvas'));
+const mainChoices = frameSlots.map((slot) => slot.querySelector('button'));
+const eventFields = ['name', 'headline', 'description'];
 const action = $('main-action');
 const title = $('station-title');
 const dialog = $('activate-dialog');
@@ -35,6 +38,13 @@ let draft = null;
 let draftSaved = false;
 let previewUrl = '';
 let message = '';
+let eventSettings = defaultEvent;
+let pendingLayout = null;
+let generatingPreview = false;
+
+function canChooseLayout() {
+  return phase === 'review' && draft?.photos?.length === thumbnails.length;
+}
 
 function render() {
   const [heading, help, label] = views[phase];
@@ -42,24 +52,35 @@ function render() {
   const busy = ['loading', 'connecting', 'shooting', 'uploading'].includes(phase);
   const live = ['connecting', 'ready', 'shooting'].includes(phase);
   const photo = Boolean(previewUrl) && !live && phase !== 'loading';
+  const canChoose = canChooseLayout();
+  const layout = pendingLayout ?? draft;
+  const choosingMain = canChoose && layout.variant === 'newspaper';
 
   title.textContent = heading;
   const checkHelp = {
     camera: '可以試拍四張及重拍。手機取相服務尚未連接。',
-    review: '拼圖只在這部平板上預覽。可以整組重拍，或完成試拍。',
+    review: '選擇版面，或整組重拍。成品只在這部平板上預覽。',
   };
-  $('station-help').textContent = cameraCheck ? checkHelp[phase] ?? help : help;
+  $('station-help').textContent = cameraCheck ? checkHelp[phase] ?? help :
+    canChoose ? '選好一款成品，再確認取相。' : help;
   $('main-action-label').textContent = cameraCheck && phase === 'review' ? '完成試拍' : label;
-  action.disabled = busy || offline;
+  action.disabled = busy || offline || generatingPreview;
+  $('event-settings').hidden = cameraCheck || !['camera', 'ready'].includes(phase);
+  $('event-settings').disabled = offline;
   $('retake').hidden = phase !== 'review';
-  $('retake').disabled = offline;
+  $('retake').disabled = offline || generatingPreview;
   $('camera-window').hidden = !live;
   $('collage').hidden = !photo;
   $('stage-placeholder').hidden = live || photo;
   $('placeholder-label').textContent = offline ? '拍照站暫停' : '鏡頭尚未開啟';
-  $('frame-heading').textContent = photo ? '拼圖預覽' : '相機取景';
+  $('frame-heading').textContent = photo ? '成品預覽' : '相機取景';
+  $('layout-choices').hidden = !canChoose;
+  $('grid-choice').setAttribute('aria-pressed', String(layout?.variant !== 'newspaper'));
+  $('newspaper-choice').setAttribute('aria-pressed', String(layout?.variant === 'newspaper'));
+  $('preview-progress').hidden = !generatingPreview;
   $('qr-area').hidden = phase !== 'pickup';
   $('frames-section').hidden = phase === 'pickup';
+  $('frames-heading').textContent = choosingMain ? '選擇頭版主相' : '拍攝進度';
 
   const status = $('station-status');
   const paused = offline || phase === 'retry';
@@ -73,11 +94,14 @@ function render() {
   notice.textContent = visibleMessage;
   notice.hidden = !visibleMessage;
   const frameCount = $('frame-count');
-  const countLabel = `${captured} / 4`;
+  const countLabel = choosingMain ? `第 ${layout.mainIndex + 1} 張` : `${captured} / 4`;
   if (frameCount.textContent !== countLabel) frameCount.textContent = countLabel;
   frameSlots.forEach((slot, index) => {
     slot.dataset.active = String(index === activeFrame);
     slot.dataset.filled = String(index < captured && !thumbnails[index].hidden);
+    slot.dataset.selected = String(choosingMain && index === layout.mainIndex);
+    mainChoices[index].hidden = !choosingMain;
+    mainChoices[index].setAttribute('aria-pressed', slot.dataset.selected);
   });
 }
 
@@ -88,10 +112,11 @@ function change(next, nextMessage = '', focus = false) {
   if (focus) title.focus({ preventScroll: true });
 }
 
-function showPreview(blob) {
+function showPreview(blob, variant) {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = URL.createObjectURL(blob);
   $('collage').src = previewUrl;
+  $('collage').alt = variant === 'newspaper' ? '這一組的報紙頭版' : '這一組的四格拼圖';
 }
 
 function clearPreview() {
@@ -108,6 +133,53 @@ async function forgetDraft() {
   captured = 0;
   await removeDraft().catch(() => {});
 }
+
+async function persistDraft() {
+  draftSaved = !cameraCheck && await saveDraft(draft).then(() => true, () => false);
+}
+
+async function updatePreview() {
+  generatingPreview = true;
+  render();
+  try {
+    while (pendingLayout) {
+      const next = pendingLayout;
+      try {
+        const blob = next.variant === 'newspaper'
+          ? await makeNewspaper(draft.photos, next.mainIndex, draft.edition, draft.date)
+          : draft.gridBlob;
+        if (pendingLayout !== next) continue;
+        draft = { ...draft, ...next, blob };
+        pendingLayout = null;
+        message = '';
+        showPreview(blob, next.variant);
+        await persistDraft();
+      } catch {
+        if (pendingLayout !== next) continue;
+        pendingLayout = null;
+        message = '暫時未能更新頭版預覽，請再試一次。';
+      }
+    }
+  } finally {
+    generatingPreview = false;
+    render();
+  }
+}
+
+function chooseLayout(variant, mainIndex = (pendingLayout ?? draft)?.mainIndex) {
+  if (!canChooseLayout()) return;
+  const current = pendingLayout ?? draft;
+  if (current.variant === variant && current.mainIndex === mainIndex) return;
+  pendingLayout = { variant, mainIndex };
+  if (generatingPreview) render();
+  else void updatePreview();
+}
+
+$('grid-choice').addEventListener('click', () => chooseLayout('grid'));
+$('newspaper-choice').addEventListener('click', () => chooseLayout('newspaper'));
+mainChoices.forEach((button, index) => {
+  button.addEventListener('click', () => chooseLayout('newspaper', index));
+});
 
 async function request(url, options) {
   const abort = new AbortController();
@@ -147,6 +219,9 @@ const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mil
 
 async function shoot() {
   const canvas = newCollage();
+  const edition = { ...eventSettings };
+  const frames = [];
+  let date;
   change('shooting');
   try {
     await openCamera(video);
@@ -160,7 +235,8 @@ async function shoot() {
         await delay(1000);
       }
       $('countdown').hidden = true;
-      captureFrame(video, canvas, thumbnails[index], index);
+      date ??= captureDate(new Date());
+      frames.push(captureFrame(video, canvas, thumbnails[index], index));
       thumbnails[index].hidden = false;
       captured = index + 1;
       activeFrame = -1;
@@ -169,11 +245,13 @@ async function shoot() {
       await delay(135);
       $('flash').hidden = true;
     }
-    const blob = await encodeCollage(canvas);
-    draft = { group: crypto.randomUUID(), blob, confirmed: false };
+    const [blob, photos] = await Promise.all([encodeCollage(canvas), Promise.all(frames)]);
+    draft = { group: crypto.randomUUID(), blob, confirmed: false, variant: 'grid' };
+    const hasPhotos = photos.every((frame) => frame instanceof Blob);
+    if (hasPhotos) Object.assign(draft, { gridBlob: blob, photos, edition, date, mainIndex: 0 });
     showPreview(blob);
-    draftSaved = cameraCheck ? false : await saveDraft(draft).then(() => true, () => false);
-    change('review', '', true);
+    await persistDraft();
+    change('review', hasPhotos ? '' : '暫時未能製作報紙頭版，可以取四格拼圖。', true);
   } catch {
     await forgetDraft();
     stopCamera(video);
@@ -187,12 +265,12 @@ async function shoot() {
 }
 
 async function upload() {
-  if (!draft || navigator.onLine === false) return;
+  if (!draft || generatingPreview || navigator.onLine === false) return;
   change('uploading');
-  draft.confirmed = true;
-  if (apiOrigin && !draft.photoKey) draft.photoKey = newPhotoKey();
-  const saved = await saveDraft(draft).then(() => true, () => false);
-  draftSaved = saved || draftSaved;
+  const { group, blob, variant, photoKey } = draft;
+  draft = { group, blob, variant, confirmed: true };
+  if (apiOrigin) draft.photoKey = photoKey ?? newPhotoKey();
+  await persistDraft();
   try {
     const headers = apiOrigin
       ? { 'Content-Type': 'application/octet-stream', 'X-Photo-Key': draft.photoKey }
@@ -219,6 +297,7 @@ async function upload() {
     $('pickup-link').href = data.url;
     draft = null;
     draftSaved = false;
+    thumbnails.forEach((thumbnail) => { thumbnail.hidden = true; });
     await removeDraft().catch(() => {});
     change('pickup', '', true);
   } catch {
@@ -227,11 +306,10 @@ async function upload() {
 }
 
 action.addEventListener('click', async () => {
-  if (navigator.onLine === false) return;
+  if (navigator.onLine === false || generatingPreview) return;
   switch (phase) {
     case 'locked':
-      $('activate-message').hidden = true;
-      dialog.showModal();
+      openSettings();
       break;
     case 'camera':
       await enableCamera();
@@ -263,16 +341,27 @@ action.addEventListener('click', async () => {
 });
 
 $('retake').addEventListener('click', async () => {
-  if (phase !== 'review' || navigator.onLine === false) return;
+  if (phase !== 'review' || generatingPreview || navigator.onLine === false) return;
   change('connecting');
   await forgetDraft();
   await shoot();
 });
 
+function openSettings() {
+  const activation = phase === 'locked';
+  $('activate-title').textContent = activation ? '啟用拍照站' : '活動設定';
+  $('submit-activate').textContent = activation ? '啟用' : '儲存設定';
+  $('activate-message').hidden = true;
+  $('edition-fields').hidden = Boolean(draft);
+  $('edition-fields').disabled = Boolean(draft);
+  eventFields.forEach((field) => { $('event-' + field).value = eventSettings[field]; });
+  dialog.showModal();
+}
+
+$('event-settings').addEventListener('click', openSettings);
 $('cancel-activate').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => {
   $('code').value = '';
-  action.focus();
 });
 
 $('activate-form').addEventListener('submit', async (event) => {
@@ -280,7 +369,18 @@ $('activate-form').addEventListener('submit', async (event) => {
   const button = $('submit-activate');
   const error = $('activate-message');
   error.hidden = true;
+  const activation = phase === 'locked';
+  const { settings, field, error: validationError } = draft ? {} : validateEvent(
+    Object.fromEntries(eventFields.map((key) => [key, $('event-' + key).value])),
+  );
+  if (validationError) {
+    error.textContent = validationError;
+    error.hidden = false;
+    $('event-' + field).focus();
+    return;
+  }
   button.disabled = true;
+  $('cancel-activate').disabled = true;
   try {
     const { response, data } = await request('/api/station/activate', {
       method: 'POST',
@@ -294,14 +394,25 @@ $('activate-form').addEventListener('submit', async (event) => {
       return;
     }
     saveStationSession(data.session);
+    let saved = true;
+    if (settings) {
+      eventSettings = settings;
+      saved = await saveEventSettings(settings).then(() => true, () => false);
+    }
     dialog.close();
-    change(draft ? draft.confirmed ? 'retry' : 'review' : 'camera', '', true);
+    const nextPhase = activation ? draft ? draft.confirmed ? 'retry' : 'review' : 'camera' : phase;
+    change(nextPhase, saved ? '' : '活動設定已套用。此瀏覽器未能儲存設定，重新開啟後請再輸入。', true);
   } catch {
     error.textContent = '暫時未能連線，請稍後再試。';
     error.hidden = false;
   } finally {
     button.disabled = false;
+    $('cancel-activate').disabled = false;
   }
+});
+
+dialog.addEventListener('cancel', (event) => {
+  if ($('submit-activate').disabled) event.preventDefault();
 });
 
 window.addEventListener('offline', render);
@@ -316,15 +427,32 @@ async function initialize() {
     change('camera');
     return;
   }
-  const [saved, session] = await Promise.all([
+  const [saved, session, settings] = await Promise.all([
     loadDraft().catch(() => null),
     request('/api/station').catch(() => null),
+    loadEventSettings().catch(() => null),
   ]);
+  if (settings) eventSettings = settings;
   if (saved?.blob instanceof Blob && saved.blob.type === 'image/jpeg') {
     draft = saved;
     draftSaved = true;
     captured = 4;
-    showPreview(draft.blob);
+    showPreview(draft.blob, draft.variant);
+    if (!saved.confirmed && saved.photos?.length === thumbnails.length) {
+      try {
+        const photos = await Promise.all(saved.photos.map(readFrame));
+        photos.forEach((image, index) => {
+          const thumbnail = thumbnails[index];
+          const side = Math.min(image.naturalWidth, image.naturalHeight);
+          thumbnail.getContext('2d').drawImage(image, (image.naturalWidth - side) / 2,
+            (image.naturalHeight - side) / 2, side, side, 0, 0, thumbnail.width, thumbnail.height);
+          thumbnail.hidden = false;
+        });
+      } catch {
+        const { group, blob, variant } = draft;
+        draft = { group, blob, variant, confirmed: false };
+      }
+    }
   }
   const enabled = session?.data.enabled;
   change(enabled || (draft && !session) ? draft ? draft.confirmed ? 'retry' : 'review' : 'camera' : 'locked');

@@ -34,3 +34,11 @@ export function saveDraft(draft) {
 export function removeDraft() {
   return accessDraft('readwrite', (store) => store.delete('current'));
 }
+
+export function loadEventSettings() {
+  return accessDraft('readonly', (store) => store.get('event-settings'));
+}
+
+export function saveEventSettings(settings) {
+  return accessDraft('readwrite', (store) => store.put(settings, 'event-settings'));
+}
