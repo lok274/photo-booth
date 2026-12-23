@@ -43,8 +43,11 @@ function render() {
   const photo = Boolean(previewUrl) && !live && phase !== 'loading';
 
   title.textContent = heading;
-  $('station-help').textContent = cameraCheck && phase === 'camera'
-    ? '可以試拍四張及重拍。手機取相服務尚未連接。' : help;
+  const checkHelp = {
+    camera: '可以試拍四張及重拍。手機取相服務尚未連接。',
+    review: '拼圖只在這部平板上預覽。可以整組重拍，或完成試拍。',
+  };
+  $('station-help').textContent = cameraCheck ? checkHelp[phase] ?? help : help;
   $('main-action-label').textContent = cameraCheck && phase === 'review' ? '完成試拍' : label;
   action.disabled = busy || offline;
   $('retake').hidden = phase !== 'review';
