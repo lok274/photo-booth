@@ -78,11 +78,10 @@ export function captureFrame(video, collage, thumbnail, index) {
   thumbnail.getContext('2d').drawImage(collage, x, y, TILE, TILE, 0, 0, thumbnail.width, thumbnail.height);
 }
 
-export function encodeCollage(canvas) {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error('encode_failed'));
-    }, 'image/jpeg', 0.88);
-  });
+export async function encodeCollage(canvas) {
+  for (const quality of [0.88, 0.75, 0.62, 0.5]) {
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    if (blob && blob.size <= 1_750_000) return blob;
+  }
+  throw new Error('encode_failed');
 }

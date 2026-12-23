@@ -1,7 +1,8 @@
-import { captureFrame, encodeCollage, hasCamera, newCollage, openCamera, stopCamera } from './camera.js';
-import { loadDraft, removeDraft, saveDraft } from './draft.js';
-import { saveStationSession, stationFetch } from './api.js';
-import { cameraCheck } from './hosting.js';
+import { captureFrame, encodeCollage, hasCamera, newCollage, openCamera, stopCamera } from './camera.js?v=ab6bc01bcc0f';
+import { loadDraft, removeDraft, saveDraft } from './draft.js?v=ab6bc01bcc0f';
+import { saveStationSession, stationFetch } from './api.js?v=ab6bc01bcc0f';
+import { apiOrigin, cameraCheck } from './hosting.js?v=ab6bc01bcc0f';
+import { encryptPhoto, newPhotoKey } from './photo-transfer.js?v=ab6bc01bcc0f';
 
 const $ = (id) => document.getElementById(id);
 const video = $('camera');
@@ -189,13 +190,18 @@ async function upload() {
   if (!draft || navigator.onLine === false) return;
   change('uploading');
   draft.confirmed = true;
+  if (apiOrigin && !draft.photoKey) draft.photoKey = newPhotoKey();
   const saved = await saveDraft(draft).then(() => true, () => false);
   draftSaved = saved || draftSaved;
   try {
+    const headers = apiOrigin
+      ? { 'Content-Type': 'application/octet-stream', 'X-Photo-Key': draft.photoKey }
+      : { 'Content-Type': 'image/jpeg' };
+    const body = apiOrigin ? await encryptPhoto(await draft.blob.arrayBuffer(), draft.photoKey) : draft.blob;
     const { response, data } = await request('/api/photos/' + draft.group, {
       method: 'POST',
-      headers: { 'Content-Type': 'image/jpeg' },
-      body: draft.blob,
+      headers,
+      body,
     });
     if (response.status === 401) {
       saveStationSession();

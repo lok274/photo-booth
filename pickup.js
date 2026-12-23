@@ -1,20 +1,26 @@
-import { apiUrl } from './api.js';
+import { apiUrl } from './api.js?v=ab6bc01bcc0f';
+import { apiOrigin } from './hosting.js?v=ab6bc01bcc0f';
+import { decryptPhoto, validPhotoKey } from './photo-transfer.js?v=ab6bc01bcc0f';
 
 const $ = (id) => document.getElementById(id);
 const address = new URL(window.location.href);
 const token = address.searchParams.get('photo') ?? address.pathname.split('/').pop();
 const endpoint = apiUrl('/api/pickup/' + encodeURIComponent(token));
+const key = new URLSearchParams(address.hash.slice(1)).get('k');
 const message = $('pickup-message');
 const photo = $('photo');
 const download = $('download');
 const retry = $('retry-pickup');
 const expiry = $('pickup-expiry');
 let expiryTimer;
+let localImage;
 
 function hidePhoto() {
   clearTimeout(expiryTimer);
   $('pickup-photo').hidden = true;
   photo.removeAttribute('src');
+  if (localImage) URL.revokeObjectURL(localImage);
+  localImage = undefined;
   download.hidden = true;
   download.removeAttribute('href');
   expiry.hidden = true;
@@ -30,8 +36,13 @@ async function loadPickup() {
   hidePhoto();
   retry.hidden = true;
   message.textContent = '正在讀取相片。';
+  if (apiOrigin && !validPhotoKey(key)) {
+    message.textContent = '這個取相連結不完整，請重新掃描拍照站顯示的 QR code。';
+    return;
+  }
   try {
-    const response = await fetch(endpoint);
+    const headers = apiOrigin ? { 'X-Photo-Key': key } : undefined;
+    const response = await fetch(endpoint, { headers });
     if (response.status === 410) {
       expired();
       return;
@@ -45,9 +56,19 @@ async function loadPickup() {
     const displayUntil = new Intl.DateTimeFormat('zh-HK', {
       month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit',
     }).format(data.expiresAt);
-    photo.src = endpoint + '/image';
+    if (apiOrigin) {
+      const imageResponse = await fetch(endpoint + '/image', { headers });
+      if (imageResponse.status === 410) {
+        expired();
+        return;
+      }
+      if (!imageResponse.ok) throw new Error('photo_unavailable');
+      const imageBytes = await decryptPhoto(await imageResponse.arrayBuffer(), key);
+      localImage = URL.createObjectURL(new Blob([imageBytes], { type: 'image/jpeg' }));
+    }
+    photo.src = localImage || endpoint + '/image';
     await photo.decode();
-    download.href = endpoint + '/download';
+    download.href = localImage || endpoint + '/download';
     $('pickup-photo').hidden = false;
     download.hidden = false;
     expiry.textContent = '下載至 ' + displayUntil;
