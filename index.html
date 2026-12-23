@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, noarchive">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f2e9">
+  <title>活動拍貼站 | Photo Booth</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./station.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand" lang="en">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>Photo Booth</span>
+      </div>
+      <p class="station-status" id="station-status" role="status">正在連接拍照站</p>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <div>
+        <h1>活動拍貼站<span class="title-period" aria-hidden="true">.</span></h1>
+        <p>測試前置鏡頭、四張倒數拍攝和拼圖預覽。</p>
+      </div>
+      <p class="expiry-note"><span class="clock-icon" aria-hidden="true"></span> 手機取相尚未開放</p>
+    </div>
+
+    <div class="workbench">
+      <section class="camera-panel" aria-labelledby="frame-heading">
+        <div class="frame-bar">
+          <h2 id="frame-heading">相機取景</h2>
+          <span class="lens-label"><span class="lens-dot" aria-hidden="true"></span> 前置鏡頭</span>
+        </div>
+        <div class="stage" id="stage">
+          <div class="stage-placeholder" id="stage-placeholder">
+            <div class="viewfinder" aria-hidden="true">
+              <i></i><i></i><i></i><i></i>
+              <span class="camera-emblem"><span class="camera-icon"></span></span>
+            </div>
+            <p id="placeholder-label">鏡頭尚未開啟</p>
+          </div>
+          <div class="camera-window" id="camera-window" hidden>
+            <video id="camera" width="720" height="720" muted autoplay playsinline aria-label="前置鏡頭即時畫面"></video>
+          </div>
+          <img class="stage-photo" id="collage" width="1440" height="1440" alt="這一組拍成的四格相片拼圖" hidden>
+          <div class="countdown" id="countdown" aria-live="polite" aria-atomic="true" hidden>
+            <span id="countdown-shot"></span>
+            <strong id="countdown-number"></strong>
+          </div>
+          <div class="flash" id="flash" aria-hidden="true" hidden></div>
+        </div>
+      </section>
+
+      <section class="console" aria-labelledby="station-title">
+        <div>
+          <h2 id="station-title" tabindex="-1">準備拍照</h2>
+          <p class="console-help" id="station-help">請主辦方先啟用拍照站。</p>
+        </div>
+        <div class="frames-section" id="frames-section">
+          <div class="frames-heading">
+            <h3>拍攝進度</h3>
+            <span id="frame-count" role="status">0 / 4</span>
+          </div>
+          <ol class="frames" id="frames">
+            <li><canvas width="160" height="160" hidden></canvas><span>01</span></li>
+            <li><canvas width="160" height="160" hidden></canvas><span>02</span></li>
+            <li><canvas width="160" height="160" hidden></canvas><span>03</span></li>
+            <li><canvas width="160" height="160" hidden></canvas><span>04</span></li>
+          </ol>
+        </div>
+        <div class="qr-area" id="qr-area" hidden>
+          <img id="qr-code" width="384" height="384" alt="這一組的取相 QR code">
+          <a id="pickup-link" target="_blank" rel="noopener noreferrer">開啟取相連結 <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="message" id="station-message" role="status" hidden></p>
+        <div class="controls">
+          <button class="button primary" id="main-action" type="button" disabled>
+            <span id="main-action-label">稍候</span><span class="button-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="button secondary" id="retake" type="button" hidden>整組重拍</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="activate-dialog" aria-labelledby="activate-title">
+    <form id="activate-form">
+      <h2 id="activate-title">啟用拍照站</h2>
+      <p>請主辦方輸入開站密碼。</p>
+      <label for="code">開站密碼</label>
+      <input type="password" id="code" name="code" autocomplete="current-password" maxlength="128" required autofocus>
+      <p class="message" id="activate-message" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button class="button secondary" type="button" id="cancel-activate">取消</button>
+        <button class="button primary" type="submit" id="submit-activate">啟用</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
