@@ -1,4 +1,4 @@
-import { apiOrigin } from './hosting.js?v=573b377c5aea';
+import { apiOrigin } from './hosting.js?v=5e4304b37644';
 
 const sessionKey = 'photo-booth-session:' + apiOrigin;
 let session = '';

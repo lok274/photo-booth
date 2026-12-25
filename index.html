@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f2e9">
   <title>活動拍貼站 | Photo Booth</title>
-  <link rel="stylesheet" href="./style.css?v=573b377c5aea">
-  <script type="module" src="./station.js?v=573b377c5aea"></script>
+  <link rel="stylesheet" href="./style.css?v=5e4304b37644">
+  <script type="module" src="./station.js?v=5e4304b37644"></script>
 </head>
 <body>
   <header class="masthead">
@@ -81,6 +81,12 @@
             <li><canvas width="160" height="160" hidden></canvas><span>03</span><button type="button" aria-label="用第 3 張做主相" aria-pressed="false" hidden></button></li>
             <li><canvas width="160" height="160" hidden></canvas><span>04</span><button type="button" aria-label="用第 4 張做主相" aria-pressed="false" hidden></button></li>
           </ol>
+          <div class="filter-choices" id="filter-choices" role="group" aria-label="相片濾鏡" hidden>
+            <button class="button secondary" type="button" data-filter="original" aria-pressed="true">原色</button>
+            <button class="button secondary" type="button" data-filter="monochrome" aria-pressed="false">黑白</button>
+            <button class="button secondary" type="button" data-filter="film" aria-pressed="false">復古菲林</button>
+            <button class="button secondary" type="button" data-filter="warm" aria-pressed="false">暖色</button>
+          </div>
         </div>
         <div class="qr-area" id="qr-area" hidden>
           <img id="qr-code" width="384" height="384" alt="這一組的取相 QR code">

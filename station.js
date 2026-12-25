@@ -1,15 +1,18 @@
-import { captureFrame, encodeCollage, hasCamera, newCollage, openCamera, readFrame, stopCamera } from './camera.js?v=573b377c5aea';
-import { loadDraft, loadEventSettings, removeDraft, saveDraft, saveEventSettings } from './draft.js?v=573b377c5aea';
-import { saveStationSession, stationFetch } from './api.js?v=573b377c5aea';
-import { apiOrigin, cameraCheck } from './hosting.js?v=573b377c5aea';
-import { captureDate, defaultEvent, makeNewspaper, validateEvent } from './newspaper.js?v=573b377c5aea';
-import { encryptPhoto, newPhotoKey } from './photo-transfer.js?v=573b377c5aea';
+import { captureFrame, drawGridThumbnails, encodeCollage, hasCamera, makeFilteredGrid,
+  newCollage, normalizeGridFilters, openCamera, readFrame, stopCamera } from './camera.js?v=5e4304b37644';
+import { loadDraft, loadEventSettings, removeDraft, saveDraft, saveEventSettings } from './draft.js?v=5e4304b37644';
+import { saveStationSession, stationFetch } from './api.js?v=5e4304b37644';
+import { apiOrigin, cameraCheck } from './hosting.js?v=5e4304b37644';
+import { captureDate, defaultEvent, makeNewspaper, validateEvent } from './newspaper.js?v=5e4304b37644';
+import { encryptPhoto, newPhotoKey } from './photo-transfer.js?v=5e4304b37644';
 
 const $ = (id) => document.getElementById(id);
 const video = $('camera');
 const frameSlots = Array.from($('frames').children);
 const thumbnails = frameSlots.map((slot) => slot.querySelector('canvas'));
-const mainChoices = frameSlots.map((slot) => slot.querySelector('button'));
+const frameChoices = frameSlots.map((slot) => slot.querySelector('button'));
+const filterChoices = $('filter-choices');
+const filterButtons = Array.from(filterChoices.querySelectorAll('button'));
 const eventFields = ['name', 'headline', 'description'];
 const action = $('main-action');
 const title = $('station-title');
@@ -39,11 +42,16 @@ let draftSaved = false;
 let previewUrl = '';
 let message = '';
 let eventSettings = defaultEvent;
-let pendingLayout = null;
+let pendingPreview = null;
 let generatingPreview = false;
+let filterFrame = 0;
 
 function canChooseLayout() {
   return phase === 'review' && draft?.photos?.length === thumbnails.length;
+}
+
+function canChooseFilters() {
+  return canChooseLayout() && (pendingPreview ?? draft).variant === 'grid' && draft.gridBlob instanceof Blob;
 }
 
 function render() {
@@ -53,16 +61,18 @@ function render() {
   const live = ['connecting', 'ready', 'shooting'].includes(phase);
   const photo = Boolean(previewUrl) && !live && phase !== 'loading';
   const canChoose = canChooseLayout();
-  const layout = pendingLayout ?? draft;
+  const layout = pendingPreview ?? draft;
   const choosingMain = canChoose && layout.variant === 'newspaper';
+  const choosingFilter = canChooseFilters();
+  const chosenFrame = choosingMain ? layout.mainIndex : choosingFilter ? filterFrame : -1;
 
   title.textContent = heading;
   const checkHelp = {
     camera: '可以試拍四張及重拍。手機取相服務尚未連接。',
-    review: '選擇版面，或整組重拍。成品只在這部平板上預覽。',
+    review: '可以試選版面和濾鏡。成品只在這部拍照亭上預覽。',
   };
   $('station-help').textContent = cameraCheck ? checkHelp[phase] ?? help :
-    canChoose ? '選好一款成品，再確認取相。' : help;
+    choosingFilter ? '點小相選濾鏡，再確認取相。' : canChoose ? '選好一款成品，再確認取相。' : help;
   $('main-action-label').textContent = cameraCheck && phase === 'review' ? '完成試拍' : label;
   action.disabled = busy || offline || generatingPreview;
   $('event-settings').hidden = cameraCheck || !['camera', 'ready'].includes(phase);
@@ -80,7 +90,12 @@ function render() {
   $('preview-progress').hidden = !generatingPreview;
   $('qr-area').hidden = phase !== 'pickup';
   $('frames-section').hidden = phase === 'pickup';
-  $('frames-heading').textContent = choosingMain ? '選擇頭版主相' : '拍攝進度';
+  $('frames-heading').textContent = choosingMain ? '選擇頭版主相' : choosingFilter ? '選擇要調色的相片' : '拍攝進度';
+  filterChoices.hidden = !choosingFilter;
+  const selectedFilter = layout?.gridFilters?.[filterFrame] ?? 'original';
+  for (const button of filterButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.filter === selectedFilter));
+  }
 
   const status = $('station-status');
   const paused = offline || phase === 'retry';
@@ -94,14 +109,15 @@ function render() {
   notice.textContent = visibleMessage;
   notice.hidden = !visibleMessage;
   const frameCount = $('frame-count');
-  const countLabel = choosingMain ? `第 ${layout.mainIndex + 1} 張` : `${captured} / 4`;
+  const countLabel = chosenFrame >= 0 ? `第 ${chosenFrame + 1} 張` : `${captured} / 4`;
   if (frameCount.textContent !== countLabel) frameCount.textContent = countLabel;
   frameSlots.forEach((slot, index) => {
     slot.dataset.active = String(index === activeFrame);
     slot.dataset.filled = String(index < captured && !thumbnails[index].hidden);
-    slot.dataset.selected = String(choosingMain && index === layout.mainIndex);
-    mainChoices[index].hidden = !choosingMain;
-    mainChoices[index].setAttribute('aria-pressed', slot.dataset.selected);
+    slot.dataset.selected = String(index === chosenFrame);
+    frameChoices[index].hidden = chosenFrame < 0;
+    frameChoices[index].setAttribute('aria-label', choosingFilter ? `調整第 ${index + 1} 張的濾鏡` : `用第 ${index + 1} 張做主相`);
+    frameChoices[index].setAttribute('aria-pressed', slot.dataset.selected);
   });
 }
 
@@ -128,6 +144,7 @@ function clearPreview() {
 async function forgetDraft() {
   draft = null;
   draftSaved = false;
+  filterFrame = 0;
   clearPreview();
   thumbnails.forEach((thumbnail) => { thumbnail.hidden = true; });
   captured = 0;
@@ -142,22 +159,25 @@ async function updatePreview() {
   generatingPreview = true;
   render();
   try {
-    while (pendingLayout) {
-      const next = pendingLayout;
+    while (pendingPreview) {
+      const next = pendingPreview;
       try {
         const blob = next.variant === 'newspaper'
           ? await makeNewspaper(draft.photos, next.mainIndex, draft.edition, draft.date)
-          : draft.gridBlob;
-        if (pendingLayout !== next) continue;
+          : await makeFilteredGrid(draft.gridBlob, next.gridFilters);
+        const thumbnailGrid = next.variant === 'grid' ? blob : draft.gridBlob;
+        const thumbnailImage = thumbnailGrid && await readFrame(thumbnailGrid);
+        if (pendingPreview !== next) continue;
+        if (thumbnailImage) drawGridThumbnails(thumbnailImage, thumbnails);
         draft = { ...draft, ...next, blob };
-        pendingLayout = null;
+        pendingPreview = null;
         message = '';
         showPreview(blob, next.variant);
         await persistDraft();
       } catch {
-        if (pendingLayout !== next) continue;
-        pendingLayout = null;
-        message = '暫時未能更新頭版預覽，請再試一次。';
+        if (pendingPreview !== next) continue;
+        pendingPreview = null;
+        message = '暫時未能更新成品預覽，請再試一次。';
       }
     }
   } finally {
@@ -166,19 +186,41 @@ async function updatePreview() {
   }
 }
 
-function chooseLayout(variant, mainIndex = (pendingLayout ?? draft)?.mainIndex) {
-  if (!canChooseLayout()) return;
-  const current = pendingLayout ?? draft;
-  if (current.variant === variant && current.mainIndex === mainIndex) return;
-  pendingLayout = { variant, mainIndex };
+function queuePreview(next) {
+  pendingPreview = next;
   if (generatingPreview) render();
   else void updatePreview();
 }
 
+function chooseLayout(variant, mainIndex = (pendingPreview ?? draft)?.mainIndex) {
+  if (!canChooseLayout()) return;
+  const current = pendingPreview ?? draft;
+  if (current.variant === variant && current.mainIndex === mainIndex) return;
+  queuePreview({ variant, mainIndex, gridFilters: current.gridFilters });
+}
+
 $('grid-choice').addEventListener('click', () => chooseLayout('grid'));
 $('newspaper-choice').addEventListener('click', () => chooseLayout('newspaper'));
-mainChoices.forEach((button, index) => {
-  button.addEventListener('click', () => chooseLayout('newspaper', index));
+frameChoices.forEach((button, index) => {
+  button.addEventListener('click', () => {
+    if (canChooseFilters()) {
+      filterFrame = index;
+      render();
+    } else {
+      chooseLayout('newspaper', index);
+    }
+  });
+});
+filterButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    if (!canChooseFilters()) return;
+    const { variant, mainIndex, gridFilters: currentFilters } = pendingPreview ?? draft;
+    const filter = button.dataset.filter;
+    if (currentFilters[filterFrame] === filter) return;
+    const gridFilters = [...currentFilters];
+    gridFilters[filterFrame] = filter;
+    queuePreview({ variant, mainIndex, gridFilters });
+  });
 });
 
 async function request(url, options) {
@@ -248,7 +290,7 @@ async function shoot() {
     const [blob, photos] = await Promise.all([encodeCollage(canvas), Promise.all(frames)]);
     draft = { group: crypto.randomUUID(), blob, confirmed: false, variant: 'grid' };
     const hasPhotos = photos.every((frame) => frame instanceof Blob);
-    if (hasPhotos) Object.assign(draft, { gridBlob: blob, photos, edition, date, mainIndex: 0 });
+    if (hasPhotos) Object.assign(draft, { gridBlob: blob, photos, edition, date, mainIndex: 0, gridFilters: normalizeGridFilters() });
     showPreview(blob);
     await persistDraft();
     change('review', hasPhotos ? '' : '暫時未能製作報紙頭版，可以取四格拼圖。', true);
@@ -434,20 +476,25 @@ async function initialize() {
   ]);
   if (settings) eventSettings = settings;
   if (saved?.blob instanceof Blob && saved.blob.type === 'image/jpeg') {
-    draft = saved;
+    draft = { ...saved, gridFilters: normalizeGridFilters(saved.gridFilters) };
     draftSaved = true;
     captured = 4;
     showPreview(draft.blob, draft.variant);
     if (!saved.confirmed && saved.photos?.length === thumbnails.length) {
       try {
-        const photos = await Promise.all(saved.photos.map(readFrame));
-        photos.forEach((image, index) => {
-          const thumbnail = thumbnails[index];
-          const side = Math.min(image.naturalWidth, image.naturalHeight);
-          thumbnail.getContext('2d').drawImage(image, (image.naturalWidth - side) / 2,
-            (image.naturalHeight - side) / 2, side, side, 0, 0, thumbnail.width, thumbnail.height);
-          thumbnail.hidden = false;
-        });
+        const thumbnailGrid = saved.variant === 'newspaper' ? saved.gridBlob : saved.blob;
+        if (thumbnailGrid instanceof Blob) {
+          drawGridThumbnails(await readFrame(thumbnailGrid), thumbnails);
+        } else {
+          const photos = await Promise.all(saved.photos.map(readFrame));
+          photos.forEach((image, index) => {
+            const thumbnail = thumbnails[index];
+            const side = Math.min(image.naturalWidth, image.naturalHeight);
+            thumbnail.getContext('2d').drawImage(image, (image.naturalWidth - side) / 2,
+              (image.naturalHeight - side) / 2, side, side, 0, 0, thumbnail.width, thumbnail.height);
+            thumbnail.hidden = false;
+          });
+        }
       } catch {
         const { group, blob, variant } = draft;
         draft = { group, blob, variant, confirmed: false };

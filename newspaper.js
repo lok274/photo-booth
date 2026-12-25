@@ -1,4 +1,4 @@
-import { encodeCollage, readFrame } from './camera.js?v=573b377c5aea';
+import { encodeCollage, readFrame } from './camera.js?v=5e4304b37644';
 
 export const defaultEvent = Object.freeze({
   name: '活動特刊',

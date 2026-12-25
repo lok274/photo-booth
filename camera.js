@@ -2,6 +2,18 @@ const SIZE = 1440;
 const MARGIN = 28;
 const GAP = 24;
 const TILE = (SIZE - 2 * MARGIN - GAP) / 2;
+const FILTER_TONES = {
+  monochrome: { saturation: 0, contrast: 1, red: 0, green: 0, blue: 0 },
+  film: { saturation: .66, contrast: .86, red: 12, green: 6, blue: 1 },
+  warm: { saturation: 1.05, contrast: 1, red: 13, green: 4, blue: -11 },
+};
+
+function tilePosition(index) {
+  return {
+    x: MARGIN + (index % 2) * (TILE + GAP),
+    y: MARGIN + Math.floor(index / 2) * (TILE + GAP),
+  };
+}
 
 export function stopCamera(video) {
   video.srcObject?.getTracks().forEach((track) => track.stop());
@@ -76,8 +88,7 @@ export function captureFrame(video, collage, thumbnail, index) {
   frameContext.drawImage(video, 0, 0, frame.width, frame.height);
 
   const side = Math.min(frame.width, frame.height);
-  const x = MARGIN + (index % 2) * (TILE + GAP);
-  const y = MARGIN + Math.floor(index / 2) * (TILE + GAP);
+  const { x, y } = tilePosition(index);
   const context = collage.getContext('2d', { alpha: false });
   context.drawImage(frame, (frame.width - side) / 2, (frame.height - side) / 2, side, side, x, y, TILE, TILE);
   thumbnail.getContext('2d').drawImage(collage, x, y, TILE, TILE, 0, 0, thumbnail.width, thumbnail.height);
@@ -94,6 +105,52 @@ export async function readFrame(blob) {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+export function normalizeGridFilters(filters) {
+  return Array.from({ length: 4 }, (_, index) => {
+    const filter = filters?.[index];
+    return typeof filter === 'string' && Object.hasOwn(FILTER_TONES, filter) ? filter : 'original';
+  });
+}
+
+export async function makeFilteredGrid(original, filters) {
+  if (filters.every((filter) => filter === 'original')) return original;
+
+  const image = await readFrame(original);
+  const canvas = newCollage();
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0, SIZE, SIZE);
+  filters.forEach((filter, index) => {
+    if (filter === 'original') return;
+    const { x, y } = tilePosition(index);
+    const tile = context.getImageData(x, y, TILE, TILE);
+    const { data } = tile;
+    const { saturation, contrast, red, green, blue } = FILTER_TONES[filter];
+    const midpoint = 128 * (1 - contrast);
+    const color = contrast * saturation;
+    const gray = contrast * (1 - saturation);
+    for (let offset = 0; offset < data.length; offset += 4) {
+      const r = data[offset];
+      const g = data[offset + 1];
+      const b = data[offset + 2];
+      const luminance = .2126 * r + .7152 * g + .0722 * b;
+      const tone = gray * luminance + midpoint;
+      data[offset] = color * r + tone + red;
+      data[offset + 1] = color * g + tone + green;
+      data[offset + 2] = color * b + tone + blue;
+    }
+    context.putImageData(tile, x, y);
+  });
+  return encodeCollage(canvas);
+}
+
+export function drawGridThumbnails(image, thumbnails) {
+  thumbnails.forEach((thumbnail, index) => {
+    const { x, y } = tilePosition(index);
+    thumbnail.getContext('2d').drawImage(image, x, y, TILE, TILE, 0, 0, thumbnail.width, thumbnail.height);
+    thumbnail.hidden = false;
+  });
 }
 
 export async function encodeCollage(canvas) {

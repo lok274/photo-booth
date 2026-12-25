@@ -1,6 +1,6 @@
-import { apiUrl } from './api.js?v=573b377c5aea';
-import { apiOrigin } from './hosting.js?v=573b377c5aea';
-import { decryptPhoto, validPhotoKey } from './photo-transfer.js?v=573b377c5aea';
+import { apiUrl } from './api.js?v=5e4304b37644';
+import { apiOrigin } from './hosting.js?v=5e4304b37644';
+import { decryptPhoto, validPhotoKey } from './photo-transfer.js?v=5e4304b37644';
 
 const $ = (id) => document.getElementById(id);
 const address = new URL(window.location.href);
