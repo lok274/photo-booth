@@ -6,18 +6,18 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, noarchive">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f2e9">
+  <meta name="theme-color" content="#241d28">
   <title>活動拍貼站 | Photo Booth</title>
-  <link rel="stylesheet" href="./style.css?v=5e4304b37644">
-  <script type="module" src="./station.js?v=5e4304b37644"></script>
+  <link rel="stylesheet" href="./style.css?v=bb2de26187d7">
+  <script type="module" src="./station.js?v=bb2de26187d7"></script>
 </head>
-<body>
+<body class="station-page" data-view="setup">
   <header class="masthead">
     <div class="shell masthead-inner">
-      <div class="brand" lang="en">
+      <h1 class="brand" lang="en">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span>Photo Booth</span>
-      </div>
+      </h1>
       <div class="masthead-actions">
         <button class="settings-button" id="event-settings" type="button" hidden>活動設定</button>
         <p class="station-status" id="station-status" role="status">正在連接拍照站</p>
@@ -26,42 +26,28 @@
   </header>
 
   <main class="shell">
-    <div class="intro">
-      <div>
-        <h1>活動拍貼站<span class="title-period" aria-hidden="true">.</span></h1>
-        <p>拍四張相，選四格拼圖或報紙頭版，再掃碼帶走。</p>
-      </div>
-      <p class="expiry-note"><span class="clock-icon" aria-hidden="true"></span> 取相連結有效 24 小時</p>
-    </div>
-
     <div class="workbench">
-      <section class="camera-panel" aria-labelledby="frame-heading">
-        <div class="frame-bar">
-          <h2 id="frame-heading">相機取景</h2>
-          <span class="lens-label"><span class="lens-dot" aria-hidden="true"></span> 前置鏡頭</span>
+      <div class="stage" id="stage">
+        <div class="stage-placeholder" id="stage-placeholder">
+          <div class="viewfinder" aria-hidden="true">
+            <i></i><i></i><i></i><i></i>
+            <span class="camera-emblem"><span class="camera-icon"></span></span>
+          </div>
+          <p id="placeholder-label">鏡頭尚未開啟</p>
         </div>
-        <div class="stage" id="stage">
-          <div class="stage-placeholder" id="stage-placeholder">
-            <div class="viewfinder" aria-hidden="true">
-              <i></i><i></i><i></i><i></i>
-              <span class="camera-emblem"><span class="camera-icon"></span></span>
-            </div>
-            <p id="placeholder-label">鏡頭尚未開啟</p>
-          </div>
-          <div class="camera-window" id="camera-window" hidden>
-            <video id="camera" width="720" height="720" muted autoplay playsinline aria-label="前置鏡頭即時畫面"></video>
-          </div>
-          <img class="stage-photo" id="collage" alt="這一組的四格拼圖" hidden>
-          <div class="countdown" id="countdown" aria-live="polite" aria-atomic="true" hidden>
-            <span id="countdown-shot"></span>
-            <strong id="countdown-number"></strong>
-          </div>
-          <div class="flash" id="flash" aria-hidden="true" hidden></div>
+        <div class="camera-window" id="camera-window" hidden>
+          <video id="camera" width="720" height="720" muted autoplay playsinline aria-label="四格拼圖的即時取景範圍"></video>
         </div>
-      </section>
+        <img class="stage-photo" id="collage" alt="這一組的四格拼圖" hidden>
+        <div class="countdown" id="countdown" aria-live="polite" aria-atomic="true" hidden>
+          <span id="countdown-shot"></span>
+          <strong id="countdown-number"></strong>
+        </div>
+        <div class="flash" id="flash" aria-hidden="true" hidden></div>
+      </div>
 
       <section class="console" aria-labelledby="station-title">
-        <div>
+        <div class="console-heading">
           <h2 id="station-title" tabindex="-1">準備拍照</h2>
           <p class="console-help" id="station-help">請主辦方先啟用拍照站。</p>
         </div>

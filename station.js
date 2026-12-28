@@ -1,10 +1,10 @@
 import { captureFrame, drawGridThumbnails, encodeCollage, hasCamera, makeFilteredGrid,
-  newCollage, normalizeGridFilters, openCamera, readFrame, stopCamera } from './camera.js?v=5e4304b37644';
-import { loadDraft, loadEventSettings, removeDraft, saveDraft, saveEventSettings } from './draft.js?v=5e4304b37644';
-import { saveStationSession, stationFetch } from './api.js?v=5e4304b37644';
-import { apiOrigin, cameraCheck } from './hosting.js?v=5e4304b37644';
-import { captureDate, defaultEvent, makeNewspaper, validateEvent } from './newspaper.js?v=5e4304b37644';
-import { encryptPhoto, newPhotoKey } from './photo-transfer.js?v=5e4304b37644';
+  newCollage, normalizeGridFilters, openCamera, readFrame, stopCamera } from './camera.js?v=bb2de26187d7';
+import { loadDraft, loadEventSettings, removeDraft, saveDraft, saveEventSettings } from './draft.js?v=bb2de26187d7';
+import { saveStationSession, stationFetch } from './api.js?v=bb2de26187d7';
+import { apiOrigin, cameraCheck } from './hosting.js?v=bb2de26187d7';
+import { captureDate, defaultEvent, makeNewspaper, validateEvent } from './newspaper.js?v=bb2de26187d7';
+import { encryptPhoto, newPhotoKey } from './photo-transfer.js?v=bb2de26187d7';
 
 const $ = (id) => document.getElementById(id);
 const video = $('camera');
@@ -25,8 +25,8 @@ const views = {
   locked: ['準備拍照', '請主辦方先啟用拍照站。', '啟用拍照站'],
   camera: ['開啟相機', '開啟前置鏡頭，在取景畫面中站好位置。', '開啟相機'],
   connecting: ['開啟相機', '請在瀏覽器允許使用相機。', '正在開啟'],
-  ready: ['準備拍照', `望向鏡頭。每張相片前有 ${TICKS} 秒換姿勢。`, '開始拍照'],
-  shooting: ['正在拍照', '留在畫面正中。倒數完就會拍下一張。', '拍攝中'],
+  ready: ['準備拍照', `每張倒數 ${TICKS} 秒`, '開始拍照'],
+  shooting: ['正在拍照', '', '拍攝中'],
   review: ['看看成品', '滿意便確認取相，也可以整組重拍。', '確認取相'],
   uploading: ['傳送成品', '上傳完成後會顯示這一組的取相碼。', '上傳中'],
   retry: ['未能上傳', '相片已保留，恢復連線後可以重試。', '重試上傳'],
@@ -60,19 +60,24 @@ function render() {
   const busy = ['loading', 'connecting', 'shooting', 'uploading'].includes(phase);
   const live = ['connecting', 'ready', 'shooting'].includes(phase);
   const photo = Boolean(previewUrl) && !live && phase !== 'loading';
+  const takingPhotos = phase === 'ready' || phase === 'shooting';
+  const pickup = phase === 'pickup';
   const canChoose = canChooseLayout();
   const layout = pendingPreview ?? draft;
   const choosingMain = canChoose && layout.variant === 'newspaper';
   const choosingFilter = canChooseFilters();
   const chosenFrame = choosingMain ? layout.mainIndex : choosingFilter ? filterFrame : -1;
 
+  document.body.dataset.view = pickup ? 'pickup' : photo ? 'review' : takingPhotos ? 'capture' : 'setup';
   title.textContent = heading;
   const checkHelp = {
     camera: '可以試拍四張及重拍。手機取相服務尚未連接。',
     review: '可以試選版面和濾鏡。成品只在這部拍照亭上預覽。',
   };
-  $('station-help').textContent = cameraCheck ? checkHelp[phase] ?? help :
+  const helpElement = $('station-help');
+  helpElement.textContent = cameraCheck ? checkHelp[phase] ?? help :
     choosingFilter ? '點小相選濾鏡，再確認取相。' : canChoose ? '選好一款成品，再確認取相。' : help;
+  helpElement.hidden = !helpElement.textContent;
   $('main-action-label').textContent = cameraCheck && phase === 'review' ? '完成試拍' : label;
   action.disabled = busy || offline || generatingPreview;
   $('event-settings').hidden = cameraCheck || !['camera', 'ready'].includes(phase);
@@ -83,13 +88,13 @@ function render() {
   $('collage').hidden = !photo;
   $('stage-placeholder').hidden = live || photo;
   $('placeholder-label').textContent = offline ? '拍照站暫停' : '鏡頭尚未開啟';
-  $('frame-heading').textContent = photo ? '成品預覽' : '相機取景';
+  $('stage').hidden = pickup || phase === 'expired';
   $('layout-choices').hidden = !canChoose;
   $('grid-choice').setAttribute('aria-pressed', String(layout?.variant !== 'newspaper'));
   $('newspaper-choice').setAttribute('aria-pressed', String(layout?.variant === 'newspaper'));
   $('preview-progress').hidden = !generatingPreview;
-  $('qr-area').hidden = phase !== 'pickup';
-  $('frames-section').hidden = phase === 'pickup';
+  $('qr-area').hidden = !pickup;
+  $('frames-section').hidden = !takingPhotos && chosenFrame < 0;
   $('frames-heading').textContent = choosingMain ? '選擇頭版主相' : choosingFilter ? '選擇要調色的相片' : '拍攝進度';
   filterChoices.hidden = !choosingFilter;
   const selectedFilter = layout?.gridFilters?.[filterFrame] ?? 'original';
