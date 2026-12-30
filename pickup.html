@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f2e9">
   <title>取相 | Photo Booth</title>
-  <link rel="stylesheet" href="./style.css?v=bb2de26187d7">
-  <script type="module" src="./pickup.js?v=bb2de26187d7"></script>
+  <link rel="stylesheet" href="./style.css?v=72e8968e3474">
+  <script type="module" src="./pickup-72e8968e3474.js"></script>
 </head>
 <body class="pickup-page">
   <header class="masthead">
@@ -28,9 +28,17 @@
     <div class="pickup-photo" id="pickup-photo" hidden>
       <img id="photo" alt="你的拍貼成品">
     </div>
-    <a class="button primary" id="download" hidden download="photo-booth.jpg">
-      下載相片 <span class="button-arrow" aria-hidden="true">↓</span>
-    </a>
+    <div class="pickup-actions" id="pickup-actions" hidden>
+      <a class="button primary" id="download" hidden download="photo-booth.jpg">
+        <span id="main-label">下載相片</span><span class="button-arrow" aria-hidden="true">↓</span>
+      </a>
+      <a class="button secondary" id="download-single" hidden download="photo-booth-single.jpg">
+        下載單張相片 <span class="button-arrow" aria-hidden="true">↓</span>
+      </a>
+    </div>
+    <div class="pickup-photo" id="pickup-single" hidden>
+      <img id="single-photo" alt="你選中的單張相片">
+    </div>
     <p class="pickup-expiry" id="pickup-expiry" hidden></p>
     <button class="button secondary" id="retry-pickup" type="button" hidden>重新載入</button>
   </main>
